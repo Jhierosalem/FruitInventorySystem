@@ -45,3 +45,4 @@ C:\Users\jhier\FruitSystem\FruitAPI\obj\Debug\net10.0\refint\FruitAPI.dll
 C:\Users\jhier\FruitSystem\FruitAPI\obj\Debug\net10.0\FruitAPI.pdb
 C:\Users\jhier\FruitSystem\FruitAPI\obj\Debug\net10.0\FruitAPI.genruntimeconfig.cache
 C:\Users\jhier\FruitSystem\FruitAPI\obj\Debug\net10.0\ref\FruitAPI.dll
+C:\Users\jhier\FruitSystem\FruitAPI\obj\Debug\net10.0\FruitAPI.sourcelink.json

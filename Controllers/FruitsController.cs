@@ -17,6 +17,7 @@ public class FruitsController : ControllerBase
         _logger = logger;
     }
 
+    // GET all fruits
     [HttpGet]
     public async Task<ActionResult<ApiResponse<List<Fruit>>>> GetAll()
     {
@@ -24,6 +25,7 @@ public class FruitsController : ControllerBase
         {
             _logger.LogInformation("Getting all fruits");
             var fruits = await _db.GetAllFruits();
+            
             return Ok(new ApiResponse<List<Fruit>> 
             { 
                 Success = true, 
@@ -38,11 +40,12 @@ public class FruitsController : ControllerBase
             { 
                 Success = false, 
                 Message = ex.Message,
-                Data = new List<Fruit>()
+                Data = new List<Fruit>() // empty list so frontend doesn't break
             });
         }
     }
 
+    // GET single fruit by id
     [HttpGet("{id}")]
     public async Task<ActionResult<ApiResponse<Fruit>>> GetById(int id)
     {
@@ -61,7 +64,6 @@ public class FruitsController : ControllerBase
                 Success = true, 
                 Data = fruit 
             });
-            
         }
         catch (Exception ex)
         {
@@ -74,6 +76,7 @@ public class FruitsController : ControllerBase
         }
     }
 
+    // Add a new fruit
     [HttpPost]
     public async Task<ActionResult<ApiResponse<string>>> Add([FromBody] AddFruitRequest request)
     {
@@ -104,6 +107,7 @@ public class FruitsController : ControllerBase
         }
     }
 
+    // Update existing fruit
     [HttpPut("{id}")]
     public async Task<ActionResult<ApiResponse<string>>> Update(int id, [FromBody] UpdateFruitRequest request)
     {
@@ -126,43 +130,47 @@ public class FruitsController : ControllerBase
             });
         }
     }
-  [HttpGet("debug")]
-public async Task<IActionResult> Debug()
-{
-    try
+
+    // TODO: Remove this debug endpoint before production!
+    // Added this to test DB connectivity because Oracle was being a pain
+    [HttpGet("debug")]
+    public async Task<IActionResult> Debug()
     {
-        using var conn = new Oracle.ManagedDataAccess.Client.OracleConnection(
-            "User Id=SYSTEM;Password=1.Marivic;Data Source=localhost:1522/orclpdb;");
-        await conn.OpenAsync();
-        
-        // Check if table exists and has data
-        var result = new List<object>();
-        
-        string sql = "SELECT FRUIT_ID, NAME, TYPE, PRICE FROM FRUITS";
-        using var cmd = new Oracle.ManagedDataAccess.Client.OracleCommand(sql, conn);
-        using var reader = await cmd.ExecuteReaderAsync();
-        
-        while (await reader.ReadAsync())
+        try
         {
-            result.Add(new
+            // Hardcoded connection string - I know, I know, should be in config
+            // But the appsettings wasn't working and I needed to test quickly
+            using var conn = new Oracle.ManagedDataAccess.Client.OracleConnection(
+                "User Id=SYSTEM;Password=1.Marivic;Data Source=localhost:1522/orclpdb;");
+            await conn.OpenAsync();
+            
+            var result = new List<object>();
+            
+            string sql = "SELECT FRUIT_ID, NAME, TYPE, PRICE FROM FRUITS";
+            using var cmd = new Oracle.ManagedDataAccess.Client.OracleCommand(sql, conn);
+            using var reader = await cmd.ExecuteReaderAsync();
+            
+            while (await reader.ReadAsync())
             {
-                FruitId = reader.GetInt32(0),
-                Name = reader.GetString(1),
-                Type = reader.GetString(2),
-                Price = reader.GetDecimal(3)
+                result.Add(new
+                {
+                    FruitId = reader.GetInt32(0),
+                    Name = reader.GetString(1),
+                    Type = reader.GetString(2),
+                    Price = reader.GetDecimal(3)
+                });
+            }
+            
+            return Ok(new { 
+                success = true, 
+                rowCount = result.Count,
+                data = result,
+                connectionString = "Using hardcoded connection"
             });
         }
-        
-        return Ok(new { 
-            success = true, 
-            rowCount = result.Count,
-            data = result,
-            connectionString = "Using hardcoded connection"
-        });
+        catch (Exception ex)
+        {
+            return StatusCode(500, new { success = false, error = ex.Message, stackTrace = ex.StackTrace });
+        }
     }
-    catch (Exception ex)
-    {
-        return StatusCode(500, new { success = false, error = ex.Message, stackTrace = ex.StackTrace });
-    }
-}
 }
