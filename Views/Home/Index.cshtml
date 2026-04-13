@@ -1,0 +1,518 @@
+@{
+    ViewData["Title"] = "FRUIT INVENTORY";
+}
+
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>@ViewData["Title"]</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: Arial, sans-serif;
+            background: #667eea;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            overflow: hidden;
+        }
+        
+        .header {
+            background: #4CAF50;
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+        
+        .header h1 {
+            font-size: 2rem;
+            margin-bottom: 10px;
+        }
+        
+        .content {
+            padding: 30px;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+        }
+        
+        th, td {
+            border: 1px solid #ddd;
+            padding: 12px;
+            text-align: left;
+        }
+        
+        th {
+            background-color: #4CAF50;
+            color: white;
+            font-weight: bold;
+        }
+        
+        tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+        
+        tr:hover {
+            background-color: #f5f5f5;
+        }
+        
+        .button-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        button {
+            background-color: #4CAF50;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        
+        button:hover {
+            background-color: #45a049;
+        }
+        
+        .update-btn {
+            background-color: #2196F3;
+        }
+        
+        .update-btn:hover {
+            background-color: #0b7dda;
+        }
+        
+        .add-stock {
+            background-color: #4CAF50;
+            padding: 5px 10px;
+            font-size: 12px;
+            margin-right: 5px;
+        }
+        
+        .remove-stock {
+            background-color: #f44343;
+            padding: 5px 10px;
+            font-size: 12px;
+            margin-right: 5px;
+        }
+        
+        .edit-fruit {
+            background-color: #2196F3;
+            padding: 5px 10px;
+            font-size: 12px;
+        }
+        
+        .qty-input {
+            width: 60px;
+            padding: 5px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            margin-right: 5px;
+        }
+        
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.5);
+        }
+        
+        .modal-content {
+            background-color: white;
+            margin: 10% auto;
+            width: 450px;
+            border-radius: 10px;
+        }
+        
+        .modal-header {
+            background: #4CAF50;
+            color: white;
+            padding: 20px;
+            border-radius: 10px 10px 0 0;
+        }
+        
+        .modal-header h2 {
+            margin: 0;
+        }
+        
+        .modal-body {
+            padding: 30px;
+        }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+        
+        .form-group label {
+            display: inline-block;
+            width: 80px;
+            font-weight: bold;
+        }
+        
+        .form-group input {
+            width: 280px;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        
+        .modal-footer {
+            padding: 20px;
+            text-align: right;
+            border-top: 1px solid #eee;
+        }
+        
+        .save-btn {
+            background-color: #4CAF50;
+            margin-left: 10px;
+        }
+        
+        .cancel-btn {
+            background-color: #f44343;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 20px;
+            display: none;
+            color: #4CAF50;
+            font-weight: bold;
+        }
+        
+        .error {
+            background-color: #ffebee;
+            color: #c62828;
+            padding: 10px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            display: none;
+        }
+        
+        /* Use double @@ to escape the at symbol in Razor */
+        @@media (max-width: 768px) {
+            .content {
+                padding: 15px;
+                overflow-x: auto;
+            }
+            
+            .modal-content {
+                width: 90%;
+            }
+            
+            .form-group input {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🍎 FRUIT INVENTORY</h1>
+            <p>Manage your fruit inventory</p>
+        </div>
+        
+        <div class="content">
+            <div class="button-group">
+                <button id="addBtn">Add Fruit</button>
+                <button id="updateBtn" class="update-btn">Update</button>
+            </div>
+            
+            <div id="loading" class="loading">Loading...</div>
+            <div id="errorMsg" class="error"></div>
+            
+            <table>
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Type</th>
+                        <th>Price</th>
+                        <th>Stock</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody">
+                    <tr>
+                        <td colspan="5" style="text-align: center;">Loading fruits...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+    
+    <!-- Modal -->
+    <div id="fruitModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="modalTitle">Add Fruit</h2>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="fruitId">
+                <div class="form-group">
+                    <label>Name:</label>
+                    <input type="text" id="fruitName" placeholder="Enter fruit name">
+                </div>
+                <div class="form-group">
+                    <label>Type:</label>
+                    <input type="text" id="fruitType" placeholder="Enter fruit type">
+                </div>
+                <div class="form-group">
+                    <label>Price:</label>
+                    <input type="number" step="0.01" id="fruitPrice" placeholder="0.00">
+                </div>
+                <div class="form-group" id="stockField">
+                    <label>Stock:</label>
+                    <input type="number" id="fruitStock" placeholder="0">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="cancel-btn" id="cancelBtn">Cancel</button>
+                <button class="save-btn" id="saveBtn">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Change this to your actual API port
+        const API_BASE_URL = 'http://localhost:5002/api';
+
+    console.log('API URL:', API_BASE_URL);
+        
+        const modal = document.getElementById('fruitModal');
+        const addBtn = document.getElementById('addBtn');
+        const updateBtn = document.getElementById('updateBtn');
+        const saveBtn = document.getElementById('saveBtn');
+        const cancelBtn = document.getElementById('cancelBtn');
+        const tableBody = document.getElementById('tableBody');
+        const loadingDiv = document.getElementById('loading');
+        const errorDiv = document.getElementById('errorMsg');
+        
+        let isEditMode = false;
+        let editFruitId = null;
+        
+        // Load fruits on page load
+        document.addEventListener('DOMContentLoaded', loadFruits);
+        
+        addBtn.onclick = () => {
+            isEditMode = false;
+            editFruitId = null;
+            document.getElementById('modalTitle').innerText = 'Add Fruit';
+            document.getElementById('stockField').style.display = 'block';
+            clearForm();
+            modal.style.display = 'block';
+        };
+        
+        updateBtn.onclick = () => {
+            const fruitId = prompt('Enter Fruit ID to update:');
+            if (fruitId && !isNaN(fruitId)) {
+                editFruit(parseInt(fruitId));
+            } else if (fruitId) {
+                alert('Please enter a valid ID');
+            }
+        };
+        
+        cancelBtn.onclick = () => {
+            modal.style.display = 'none';
+            clearForm();
+        };
+        
+        saveBtn.onclick = saveFruit;
+        
+        window.onclick = (e) => {
+            if (e.target === modal) {
+                modal.style.display = 'none';
+                clearForm();
+            }
+        };
+        
+        async function loadFruits() {
+            showLoading(true);
+            try {
+                const response = await fetch(`${API_BASE_URL}/fruits`);
+                if (!response.ok) throw new Error('Failed to fetch');
+                const data = await response.json();
+                displayFruits(data.data);
+            } catch (error) {
+                showError('Cannot connect to API. Make sure API is running on ' + API_BASE_URL);
+                console.error('Error:', error);
+            }
+            showLoading(false);
+        }
+        
+        function displayFruits(fruits) {
+            if (!fruits || fruits.length === 0) {
+                tableBody.innerHTML = '<tr><td colspan="5" style="text-align: center;">No fruits found. Click "Add Fruit" to add.</td></tr>';
+                return;
+            }
+            
+            tableBody.innerHTML = '';
+            fruits.forEach(fruit => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td><strong>${fruit.name}</strong></td>
+                    <td>${fruit.type}</td>
+                    <td>₱${parseFloat(fruit.price).toFixed(2)}</td>
+                    <td>${fruit.stock}</td>
+                    <td>
+                        <input type="number" id="qty-${fruit.fruitId}" class="qty-input" placeholder="Qty" min="1">
+                        <button class="add-stock" onclick="updateStock(${fruit.fruitId}, 'ADD')">Add Stock</button>
+                        <button class="remove-stock" onclick="updateStock(${fruit.fruitId}, 'REMOVE')">Remove Stock</button>
+                        <button class="edit-fruit" onclick="editFruit(${fruit.fruitId})">Edit</button>
+                    </td>
+                `;
+                tableBody.appendChild(row);
+            });
+        }
+        
+        window.updateStock = async function(fruitId, operation) {
+            const qtyInput = document.getElementById(`qty-${fruitId}`);
+            const quantity = parseInt(qtyInput.value);
+            
+            if (!quantity || quantity <= 0) {
+                alert('Please enter a valid quantity');
+                return;
+            }
+            
+            showLoading(true);
+            try {
+                const response = await fetch(`${API_BASE_URL}/inventory/${fruitId}/stock`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ quantity: quantity, operation: operation })
+                });
+                
+                if (response.ok) {
+                    alert(`Stock ${operation === 'ADD' ? 'added' : 'removed'} successfully!`);
+                    qtyInput.value = '';
+                    loadFruits();
+                } else {
+                    const error = await response.json();
+                    alert('Error: ' + (error.message || 'Failed to update stock'));
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+            showLoading(false);
+        };
+        
+        window.editFruit = async function(fruitId) {
+            showLoading(true);
+            try {
+                const response = await fetch(`${API_BASE_URL}/fruits/${fruitId}`);
+                if (!response.ok) throw new Error('Failed to fetch');
+                const data = await response.json();
+                const fruit = data.data;
+                
+                isEditMode = true;
+                editFruitId = fruit.fruitId;
+                
+                document.getElementById('fruitId').value = fruit.fruitId;
+                document.getElementById('fruitName').value = fruit.name;
+                document.getElementById('fruitType').value = fruit.type;
+                document.getElementById('fruitPrice').value = fruit.price;
+                document.getElementById('fruitStock').value = fruit.stock;
+                document.getElementById('modalTitle').innerText = 'Edit Fruit';
+                document.getElementById('stockField').style.display = 'none';
+                
+                modal.style.display = 'block';
+            } catch (error) {
+                alert('Error loading fruit data');
+            }
+            showLoading(false);
+        };
+        
+        async function saveFruit() {
+            const name = document.getElementById('fruitName').value.trim();
+            const type = document.getElementById('fruitType').value.trim();
+            const price = parseFloat(document.getElementById('fruitPrice').value);
+            const stock = parseInt(document.getElementById('fruitStock').value);
+            
+            if (!name) { alert('Please enter fruit name'); return; }
+            if (!type) { alert('Please enter fruit type'); return; }
+            if (isNaN(price) || price < 0) { alert('Please enter valid price'); return; }
+            
+            let url = `${API_BASE_URL}/fruits`;
+            let method = 'POST';
+            let body = { name, type, price };
+            
+            if (isEditMode && editFruitId) {
+                url = `${API_BASE_URL}/fruits/${editFruitId}`;
+                method = 'PUT';
+            } else {
+                if (isNaN(stock) || stock < 0) {
+                    alert('Please enter valid stock quantity');
+                    return;
+                }
+                body = { name, type, price, stock };
+            }
+            
+            showLoading(true);
+            try {
+                const response = await fetch(url, {
+                    method: method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body)
+                });
+                
+                if (response.ok) {
+                    alert(isEditMode ? 'Fruit updated!' : 'Fruit added!');
+                    modal.style.display = 'none';
+                    clearForm();
+                    loadFruits();
+                } else {
+                    const error = await response.json();
+                    alert('Error: ' + (error.message || 'Failed to save'));
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+            showLoading(false);
+        }
+        
+        function clearForm() {
+            document.getElementById('fruitId').value = '';
+            document.getElementById('fruitName').value = '';
+            document.getElementById('fruitType').value = '';
+            document.getElementById('fruitPrice').value = '';
+            document.getElementById('fruitStock').value = '';
+            isEditMode = false;
+            editFruitId = null;
+        }
+        
+        function showLoading(show) {
+            loadingDiv.style.display = show ? 'block' : 'none';
+        }
+        
+        function showError(message) {
+            errorDiv.innerText = message;
+            errorDiv.style.display = 'block';
+            setTimeout(() => {
+                errorDiv.style.display = 'none';
+            }, 5000);
+        }
+    </script>
+</body>
+</html>

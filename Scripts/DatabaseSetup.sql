@@ -1,0 +1,197 @@
+-- ============================================
+-- FRUIT INVENTORY SYSTEM
+-- Based on Exam Requirements
+-- Using FRUIT_ID (with underscore)
+-- ============================================
+
+-- ============================================
+-- DELETE ALL EXISTING OBJECTS (Clean start)
+-- ============================================
+BEGIN
+    -- Drop all tables
+    FOR c IN (SELECT table_name FROM user_tables) LOOP
+        EXECUTE IMMEDIATE 'DROP TABLE ' || c.table_name || ' CASCADE CONSTRAINTS PURGE';
+    END LOOP;
+    
+    -- Drop all sequences
+    FOR s IN (SELECT sequence_name FROM user_sequences) LOOP
+        EXECUTE IMMEDIATE 'DROP SEQUENCE ' || s.sequence_name;
+    END LOOP;
+    
+    -- Drop all packages
+    FOR p IN (SELECT object_name FROM user_objects WHERE object_type = 'PACKAGE') LOOP
+        EXECUTE IMMEDIATE 'DROP PACKAGE ' || p.object_name;
+    END LOOP;
+    
+    DBMS_OUTPUT.PUT_LINE('All objects dropped successfully!');
+END;
+/
+
+-- ============================================
+-- CREATE SEQUENCES
+-- ============================================
+CREATE SEQUENCE FRUITS_SEQ START WITH 1 INCREMENT BY 1;
+CREATE SEQUENCE INV_SEQ START WITH 1 INCREMENT BY 1;
+CREATE SEQUENCE TRANS_SEQ START WITH 1 INCREMENT BY 1;
+
+-- ============================================
+-- TABLE 1: FRUITS
+-- ============================================
+CREATE TABLE FRUITS (
+    FRUIT_ID   NUMBER PRIMARY KEY,
+    NAME       VARCHAR2(100) NOT NULL UNIQUE,
+    TYPE       VARCHAR2(50) NOT NULL,
+    PRICE      NUMBER(10,2) NOT NULL,
+    CREATED_AT DATE DEFAULT SYSDATE
+);
+
+-- ============================================
+-- TABLE 2: INVENTORY
+-- ============================================
+CREATE TABLE INVENTORY (
+    INV_ID       NUMBER PRIMARY KEY,
+    FRUIT_ID     NUMBER NOT NULL UNIQUE,
+    STOCK        NUMBER DEFAULT 0,
+    LAST_UPDATED DATE DEFAULT SYSDATE,
+    CONSTRAINT FK_INV_FRUIT FOREIGN KEY (FRUIT_ID) REFERENCES FRUITS(FRUIT_ID) ON DELETE CASCADE
+);
+
+-- ============================================
+-- TABLE 3: TRANSACTIONS
+-- ============================================
+CREATE TABLE TRANSACTIONS (
+    TRANS_ID     NUMBER PRIMARY KEY,
+    FRUIT_ID     NUMBER NOT NULL,
+    TRANS_TYPE   VARCHAR2(20) NOT NULL,
+    QUANTITY     NUMBER NOT NULL,
+    TRANS_DATE   DATE DEFAULT SYSDATE,
+    REMARKS      VARCHAR2(255),
+    CONSTRAINT FK_TRANS_FRUIT FOREIGN KEY (FRUIT_ID) REFERENCES FRUITS(FRUIT_ID)
+);
+
+-- ============================================
+-- CREATE INDEXES
+-- ============================================
+CREATE INDEX IDX_FRUITS_NAME ON FRUITS(NAME);
+CREATE INDEX IDX_INVENTORY_STOCK ON INVENTORY(STOCK);
+CREATE INDEX IDX_TRANSACTIONS_DATE ON TRANSACTIONS(TRANS_DATE);
+
+-- ============================================
+-- ORACLE PACKAGE (Requirement #2)
+-- ============================================
+CREATE OR REPLACE PACKAGE FRUIT_PKG AS
+    FUNCTION GET_ALL_FRUITS RETURN SYS_REFCURSOR;
+    FUNCTION GET_FRUIT_BY_ID(P_ID NUMBER) RETURN SYS_REFCURSOR;
+    PROCEDURE ADD_FRUIT(P_NAME VARCHAR2, P_TYPE VARCHAR2, P_PRICE NUMBER, P_STOCK NUMBER);
+    PROCEDURE UPDATE_FRUIT(P_ID NUMBER, P_NAME VARCHAR2, P_TYPE VARCHAR2, P_PRICE NUMBER);
+    PROCEDURE UPDATE_STOCK(P_ID NUMBER, P_QUANTITY NUMBER, P_OPERATION VARCHAR2);
+END FRUIT_PKG;
+/
+
+CREATE OR REPLACE PACKAGE BODY FRUIT_PKG AS
+
+    FUNCTION GET_ALL_FRUITS RETURN SYS_REFCURSOR IS
+        CUR SYS_REFCURSOR;
+    BEGIN
+        OPEN CUR FOR
+            SELECT F.FRUIT_ID, F.NAME, F.TYPE, F.PRICE, NVL(I.STOCK, 0) AS STOCK
+            FROM FRUITS F
+            LEFT JOIN INVENTORY I ON F.FRUIT_ID = I.FRUIT_ID
+            ORDER BY F.NAME;
+        RETURN CUR;
+    END;
+
+    FUNCTION GET_FRUIT_BY_ID(P_ID NUMBER) RETURN SYS_REFCURSOR IS
+        CUR SYS_REFCURSOR;
+    BEGIN
+        OPEN CUR FOR
+            SELECT F.FRUIT_ID, F.NAME, F.TYPE, F.PRICE, NVL(I.STOCK, 0) AS STOCK
+            FROM FRUITS F
+            LEFT JOIN INVENTORY I ON F.FRUIT_ID = I.FRUIT_ID
+            WHERE F.FRUIT_ID = P_ID;
+        RETURN CUR;
+    END;
+
+    PROCEDURE ADD_FRUIT(P_NAME VARCHAR2, P_TYPE VARCHAR2, P_PRICE NUMBER, P_STOCK NUMBER) IS
+        V_ID NUMBER;
+    BEGIN
+        INSERT INTO FRUITS (FRUIT_ID, NAME, TYPE, PRICE)
+        VALUES (FRUITS_SEQ.NEXTVAL, INITCAP(P_NAME), INITCAP(P_TYPE), P_PRICE)
+        RETURNING FRUIT_ID INTO V_ID;
+        
+        INSERT INTO INVENTORY (INV_ID, FRUIT_ID, STOCK, LAST_UPDATED)
+        VALUES (INV_SEQ.NEXTVAL, V_ID, P_STOCK, SYSDATE);
+        
+        INSERT INTO TRANSACTIONS (TRANS_ID, FRUIT_ID, TRANS_TYPE, QUANTITY, REMARKS)
+        VALUES (TRANS_SEQ.NEXTVAL, V_ID, 'INITIAL', P_STOCK, 'Initial stock added');
+        COMMIT;
+    END;
+
+    PROCEDURE UPDATE_FRUIT(P_ID NUMBER, P_NAME VARCHAR2, P_TYPE VARCHAR2, P_PRICE NUMBER) IS
+    BEGIN
+        UPDATE FRUITS 
+        SET NAME = INITCAP(P_NAME), TYPE = INITCAP(P_TYPE), PRICE = P_PRICE 
+        WHERE FRUIT_ID = P_ID;
+        COMMIT;
+    END;
+
+    PROCEDURE UPDATE_STOCK(P_ID NUMBER, P_QUANTITY NUMBER, P_OPERATION VARCHAR2) IS
+    BEGIN
+        IF UPPER(P_OPERATION) = 'ADD' THEN
+            UPDATE INVENTORY SET STOCK = STOCK + P_QUANTITY, LAST_UPDATED = SYSDATE WHERE FRUIT_ID = P_ID;
+            INSERT INTO TRANSACTIONS (TRANS_ID, FRUIT_ID, TRANS_TYPE, QUANTITY, REMARKS)
+            VALUES (TRANS_SEQ.NEXTVAL, P_ID, 'ADD', P_QUANTITY, 'Stock added');
+        ELSIF UPPER(P_OPERATION) = 'REMOVE' THEN
+            UPDATE INVENTORY SET STOCK = STOCK - P_QUANTITY, LAST_UPDATED = SYSDATE WHERE FRUIT_ID = P_ID;
+            INSERT INTO TRANSACTIONS (TRANS_ID, FRUIT_ID, TRANS_TYPE, QUANTITY, REMARKS)
+            VALUES (TRANS_SEQ.NEXTVAL, P_ID, 'REMOVE', P_QUANTITY, 'Stock removed');
+        END IF;
+        COMMIT;
+    END;
+
+END FRUIT_PKG;
+/
+
+-- ============================================
+-- INSERT SAMPLE DATA (As shown in exam image)
+-- ============================================
+BEGIN
+    FRUIT_PKG.ADD_FRUIT('Apple', 'Fruit', 100.00, 50);
+    FRUIT_PKG.ADD_FRUIT('Banana', 'Fruit', 50.00, 30);
+    FRUIT_PKG.ADD_FRUIT('Mango', 'Fruit', 120.00, 20);
+    COMMIT;
+END;
+/
+
+-- ============================================
+-- VERIFY EVERYTHING
+-- ============================================
+
+-- Check FRUITS table
+SELECT '=== FRUITS TABLE ===' AS INFO FROM DUAL;
+SELECT FRUIT_ID, NAME, TYPE, PRICE, CREATED_AT FROM FRUITS;
+
+-- Check INVENTORY table
+SELECT '=== INVENTORY TABLE ===' AS INFO FROM DUAL;
+SELECT INV_ID, FRUIT_ID, STOCK, LAST_UPDATED FROM INVENTORY;
+
+-- Check TRANSACTIONS table
+SELECT '=== TRANSACTIONS TABLE ===' AS INFO FROM DUAL;
+SELECT TRANS_ID, FRUIT_ID, TRANS_TYPE, QUANTITY, TRANS_DATE, REMARKS FROM TRANSACTIONS;
+
+-- Check Fruits with Stock (as shown in exam image)
+SELECT '=== FRUIT INVENTORY (as per exam image) ===' AS INFO FROM DUAL;
+SELECT 
+    F.NAME,
+    F.TYPE,
+    F.PRICE,
+    I.STOCK
+FROM FRUITS F
+JOIN INVENTORY I ON F.FRUIT_ID = I.FRUIT_ID
+ORDER BY F.NAME;
+
+-- Test the Package function
+SELECT '=== TESTING PACKAGE FUNCTION ===' AS INFO FROM DUAL;
+VAR CURSOR REFCURSOR;
+EXEC :CURSOR := FRUIT_PKG.GET_ALL_FRUITS;
+PRINT CURSOR;
