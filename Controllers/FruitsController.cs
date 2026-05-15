@@ -117,7 +117,7 @@ public class FruitsController : ControllerBase
             return Ok(new ApiResponse<string> 
             { 
                 Success = true, 
-                Message = "Fruit updated successfully" 
+                Message = "Fruit updated successfully." 
             });
         }
         catch (Exception ex)
@@ -138,7 +138,7 @@ public class FruitsController : ControllerBase
     {
         try
         {
-            // Hardcoded connection string - I know, I know, should be in config
+            ///// Hardcoded connection string - I know, I know, should be in config
             // But the appsettings wasn't working and I needed to test quickly
             using var conn = new Oracle.ManagedDataAccess.Client.OracleConnection(
                 "User Id=SYSTEM;Password=1.Marivic;Data Source=localhost:1522/orclpdb;");
